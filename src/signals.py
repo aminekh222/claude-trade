@@ -1,8 +1,12 @@
-﻿import numpy as np
+﻿
+import numpy as np
 import pandas as pd
 
 
-def generate_signals(df: pd.DataFrame) -> pd.DataFrame:
+def generate_signals(
+    df: pd.DataFrame,
+    max_buy_rsi: float | None = None,
+) -> pd.DataFrame:
     """Generate transparent BUY, SELL, or HOLD signals."""
 
     required = [
@@ -21,6 +25,13 @@ def generate_signals(df: pd.DataFrame) -> pd.DataFrame:
 
     if missing:
         raise ValueError(f"Missing required columns: {missing}")
+
+    if max_buy_rsi is not None:
+        if (
+            not np.isfinite(max_buy_rsi)
+            or not 0 <= max_buy_rsi <= 100
+        ):
+            raise ValueError("max_buy_rsi must be between 0 and 100.")
 
     result = df.copy()
 
@@ -43,6 +54,9 @@ def generate_signals(df: pd.DataFrame) -> pd.DataFrame:
         & (result["volume_ratio"] >= 1)
     )
 
+    if max_buy_rsi is not None:
+        buy &= result["rsi"] <= max_buy_rsi
+
     sell = (
         (result["close"] < result["ema_200"])
         & (result["rsi"] < 50)
@@ -57,7 +71,7 @@ def generate_signals(df: pd.DataFrame) -> pd.DataFrame:
     result["signal_reason"] = "Conditions not fully met"
 
     result.loc[buy, "signal_reason"] = (
-        "Price above EMA200; RSI >= 50; "
+        "Price above EMA200; RSI within allowed range; "
         "MACD above signal; volume confirmed"
     )
 
